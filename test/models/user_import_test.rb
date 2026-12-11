@@ -55,6 +55,15 @@ class UserImportTest < ActiveSupport::TestCase
     assert user.data_manager?
   end
 
+  test "role column accepts viewer" do
+    import(<<~CSV)
+      login_id,password,role
+      viewer-import@example.com,supersecret,viewer
+    CSV
+
+    assert User.find_by(login_id: "viewer-import@example.com").viewer?
+  end
+
   test "role column also accepts a pipe or whitespace separator" do
     import(<<~CSV)
       login_id,password,role

@@ -12,7 +12,9 @@
         <% end %>
       </div>
       <div class="flex gap-2">
+        <% if can_write? %>
         <%= link_to t(".add_patient_button"), new_case_database_entry_path(@case_database), class: "btn btn-primary" %>
+        <% end %>
         <%= link_to t(".export_csv_button"), case_database_path(@case_database, format: :csv), class: "btn btn-outline" %>
         <% if data_manager? %>
           <%= link_to t("common.edit"), edit_case_database_path(@case_database), class: "btn btn-ghost" %>
@@ -45,7 +47,9 @@
                   <td><%= entry.value_for(field) %></td>
                 <% end %>
                 <td class="text-right flex justify-end gap-2">
+                  <% if can_write? %>
                   <%= link_to t(".edit_values_link"), edit_case_database_entry_path(@case_database, entry), class: "btn btn-ghost btn-xs text-secondary" %>
+                  <% end %>
                   <% if data_manager? %>
                     <%= button_to t(".remove_button"), case_database_entry_path(@case_database, entry), method: :delete, class: "btn btn-ghost btn-xs text-error", data: { turbo_confirm: t("common.confirm_delete") } %>
                   <% end %>

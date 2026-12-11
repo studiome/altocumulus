@@ -8,9 +8,11 @@
         <p class="app-page-kicker"><%= t(".kicker") %></p>
         <h1 class="app-page-title"><%= t(".title") %></h1>
       </div>
+      <% if can_write? %>
       <%= link_to new_patient_path, class: "btn btn-primary" do %>
         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
         <%= t(".new_button") %>
+      <% end %>
       <% end %>
     </div>
   </section>
@@ -45,9 +47,13 @@
                 <td class="font-semibold"><%= patient.name %></td>
                 <td><%= l(patient.date_of_birth, format: :default) if patient.date_of_birth %></td>
                 <td class="text-right flex justify-end gap-2">
+                  <% if can_write? %>
                   <%= link_to t("patients.labels.add_diagnosis_button"), new_patient_patient_diagnosis_path(patient), class: "btn btn-ghost btn-xs text-accent" %>
+                  <% end %>
                   <%= link_to t("common.view"), patient, class: "btn btn-ghost btn-xs text-primary" %>
+                  <% if can_write? %>
                   <%= link_to t("common.edit"), edit_patient_path(patient), class: "btn btn-ghost btn-xs text-secondary" %>
+                  <% end %>
                   <% if admin? %>
                     <%= button_to t("common.delete"), patient, method: :delete, class: "btn btn-ghost btn-xs text-error", data: { turbo_confirm: t("common.confirm_delete") } %>
                   <% end %>

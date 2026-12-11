@@ -152,11 +152,15 @@
       </div>
 
       <div class="card-actions justify-end mt-4 pt-6 border-t border-base-200">
-        <% if @surgery.active_hospitalization %>
+        <% if can_write? && @surgery.active_hospitalization %>
           <%= link_to t("reservations.links.edit_in_reservation_form"), edit_reservation_path(@surgery.active_hospitalization), class: "btn btn-primary" %>
         <% end %>
+        <% if can_write? %>
         <%= link_to t(".edit_button"), edit_surgery_path(@surgery, calendar_return_params), class: "btn btn-secondary" %>
+        <% end %>
+        <% if can_write? %>
         <%= button_to t(".delete_button"), @surgery, method: :delete, class: "btn btn-outline btn-error", data: { turbo_confirm: t("common.confirm_delete") } %>
+        <% end %>
       </div>
     </div>
   </div>

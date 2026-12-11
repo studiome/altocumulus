@@ -64,7 +64,9 @@
             <h3 class="text-xl font-semibold"><%= t(".diagnosis_history_title") %></h3>
             <p class="text-sm text-base-content/60"><%= t(".diagnosis_history_description") %></p>
           </div>
+          <% if can_write? %>
           <%= link_to t("patients.labels.add_diagnosis_button"), new_patient_patient_diagnosis_path(@patient), class: "btn btn-primary btn-sm" %>
+          <% end %>
         </div>
 
         <% if @patient_diagnoses.any? %>
@@ -84,8 +86,12 @@
                     <td><%= l(patient_diagnosis.diagnosed_on, format: :default) %></td>
                     <td class="text-right flex justify-end gap-2">
                       <%= link_to t("common.view"), patient_patient_diagnosis_path(@patient, patient_diagnosis), class: "btn btn-ghost btn-xs text-primary" %>
+                      <% if can_write? %>
                       <%= link_to t("common.edit"), edit_patient_patient_diagnosis_path(@patient, patient_diagnosis), class: "btn btn-ghost btn-xs text-secondary" %>
+                      <% end %>
+                      <% if can_write? %>
                       <%= button_to t("common.delete"), patient_patient_diagnosis_path(@patient, patient_diagnosis), method: :delete, class: "btn btn-ghost btn-xs text-error", data: { turbo_confirm: t("common.confirm_delete") } %>
+                      <% end %>
                     </td>
                   </tr>
                 <% end %>
@@ -100,7 +106,9 @@
       </div>
 
       <div class="card-actions justify-end mt-4 pt-6 border-t border-base-200">
+        <% if can_write? %>
         <%= link_to t(".edit_button"), edit_patient_path(@patient), class: "btn btn-secondary" %>
+        <% end %>
         <% if admin? %>
           <%= button_to t(".delete_button"), @patient, method: :delete, class: "btn btn-outline btn-error", data: { turbo_confirm: t("common.confirm_delete") } %>
         <% end %>

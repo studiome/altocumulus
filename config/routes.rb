@@ -96,7 +96,7 @@ Rails.application.routes.draw do
   # rows are SpecialSlotDayOverride per resource for that ISO date.
   resources :day_special_slots, only: %i[ show edit update ], param: :date
   get "operations_calendar" => "operations_calendar#index", as: :operations_calendar
-  # CSV exports of the configured `exports` (admin / data manager only): the
+  # CSV exports of the configured `exports` (every signed-in user): the
   # data download page, and `:key`, the export's name, with `view` the kind of
   # records (see ExportSource).
   get "exports" => "exports#index", as: :exports

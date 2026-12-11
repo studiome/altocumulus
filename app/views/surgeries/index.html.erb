@@ -8,9 +8,11 @@
         <p class="app-page-kicker"><%= t(".kicker") %></p>
         <h1 class="app-page-title"><%= t(".title") %></h1>
       </div>
+      <% if can_write? %>
       <%= link_to new_surgery_path, class: "btn btn-primary" do %>
         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
         <%= t(".new_button") %>
+      <% end %>
       <% end %>
     </div>
   </section>
@@ -137,8 +139,12 @@
                 </td>
                 <td class="ledger-actions">
                   <%= link_to t("common.view"), surgery, class: "app-inline-link" %>
+                  <% if can_write? %>
                   <%= link_to t("common.edit"), edit_surgery_path(surgery), class: "app-inline-link" %>
+                  <% end %>
+                  <% if can_write? %>
                   <%= button_to t("common.delete"), surgery, method: :delete, class: "app-inline-link text-error", data: { turbo_confirm: t("common.confirm_delete") } %>
+                  <% end %>
                 </td>
               </tr>
             <% end %>

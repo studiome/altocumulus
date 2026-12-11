@@ -45,8 +45,12 @@
       </div>
 
       <div class="card-actions justify-end mt-4 pt-6 border-t border-base-200">
+        <% if can_write? %>
         <%= link_to t(".edit_button"), edit_patient_patient_diagnosis_path(@patient, @patient_diagnosis), class: "btn btn-secondary" %>
+        <% end %>
+        <% if can_write? %>
         <%= button_to t(".delete_button"), patient_patient_diagnosis_path(@patient, @patient_diagnosis), method: :delete, class: "btn btn-outline btn-error", data: { turbo_confirm: t("common.confirm_delete") } %>
+        <% end %>
       </div>
     </div>
   </div>

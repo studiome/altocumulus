@@ -1,8 +1,8 @@
 # The data download page (index) lists every configured export with a from / to
 # form; show downloads one of the configured CSV exports (SiteConfig#export_definitions)
 # for the range and filters it is given (see ExportSource). Patient
-# data leaves the app here, so it is limited to admins and data managers and
-# every download is written to the access log (who, when, and in last_url
+# data leaves the app here, open to every signed-in user (viewers
+# included), so every download is written to the access log (who, when, and in last_url
 # which export, range and filters).
 class ExportsController < ApplicationController
   before_action :require_data_exporter

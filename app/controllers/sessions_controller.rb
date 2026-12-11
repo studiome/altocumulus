@@ -1,5 +1,6 @@
 class SessionsController < ApplicationController
   skip_before_action :require_login, only: %i[ new create ]
+  skip_before_action :forbid_viewer_writes
   # Both the form and the re-render after a failed sign-in show the notices.
   before_action :load_announcements, only: %i[ new create ]
 

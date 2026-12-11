@@ -18,9 +18,10 @@ class ApplicationController < ActionController::Base
   before_action :enforce_session_idle_timeout
   around_action :switch_locale
   before_action :require_login
+  before_action :forbid_viewer_writes
   before_action :set_current_attributes
 
-  helper_method :current_user, :admin?, :data_manager?, :data_exporter?
+  helper_method :current_user, :admin?, :data_manager?, :data_exporter?, :viewer?, :can_write?
 
   private
 
@@ -70,9 +71,32 @@ class ApplicationController < ActionController::Base
     redirect_to login_path, alert: t("common.please_sign_in")
   end
 
-  # Who may download patient data as CSV (see ExportsController).
+  # Who may download patient data as CSV (see ExportsController): every
+  # signed-in user, including the read-only viewer.
   def data_exporter?
-    admin? || data_manager?
+    current_user.present?
+  end
+
+  def viewer?
+    current_user&.viewer? || false
+  end
+
+  def can_write?
+    current_user.present? && !viewer?
+  end
+
+  # A read-only viewer never reaches a writing action: every request other
+  # than GET/HEAD, and the new/edit screens, are refused. Controllers a
+  # viewer legitimately needs (sessions, locale, own account) skip this.
+  def forbid_viewer_writes
+    return unless viewer?
+    return if (request.get? || request.head?) && !%w[new edit].include?(action_name)
+
+    if request.format.json?
+      head :forbidden
+    else
+      redirect_to root_path, alert: t("common.not_authorized")
+    end
   end
 
   def require_data_exporter

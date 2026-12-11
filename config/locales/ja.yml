@@ -421,6 +421,8 @@ ja:
           attributes:
             base:
               cannot_remove_last_admin: "最後の管理者を削除・降格・無効化することはできません"
+            roles:
+              viewer_exclusive: "「閲覧のみ」は他の権限と同時に選択できません"
             login_id:
               invalid_email_format: "は有効なメールアドレスではありません"
               invalid_username_format: "は半角小文字英数字・ドット・アンダースコア・ハイフンのみ、3〜32文字で入力してください"
@@ -590,6 +592,7 @@ ja:
         special_over: "%{name}は%{capacity}列のところ、症例（計%{minutes}分）に%{used}列が必要です。"
     user:
       role_options:
+        viewer: "閲覧のみ"
         user: "利用者"
         data_manager: "データ管理者"
         admin: "管理者"

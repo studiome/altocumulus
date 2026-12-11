@@ -5,6 +5,7 @@
 # reaching `I18n.locale=`.
 class LocalesController < ApplicationController
   skip_before_action :require_login
+  skip_before_action :forbid_viewer_writes
 
   def update
     requested_locale = params[:locale].to_s

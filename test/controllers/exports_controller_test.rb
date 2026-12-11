@@ -30,17 +30,13 @@ class ExportsControllerTest < ActionDispatch::IntegrationTest
                  table.drop(1).map { |row| row[date_column] }
   end
 
-  test "a data manager may export, a plain member may not" do
-    sign_in_as(users(:data_manager))
-    get export_url(:surgery_list), params: RANGE.merge(view: "surgery")
-    assert_response :success
-
-    sign_in_as(users(:member))
-    assert_no_difference "AccessLog.count" do
+  test "every signed-in user may export, including members and viewers" do
+    %i[data_manager member viewer].each do |key|
+      sign_in_as(users(key))
       get export_url(:surgery_list), params: RANGE.merge(view: "surgery")
+      assert_response :success, "#{key} should be able to export"
+      assert_equal "text/csv", response.media_type
     end
-    assert_redirected_to root_path
-    assert_not_equal "text/csv", response.media_type
   end
 
   test "signed-out visitors are sent to the login page" do
@@ -272,7 +268,7 @@ class ExportsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "only exporters reach the page and see the nav entry" do
+  test "every signed-in user reaches the page and sees the nav entry" do
     get exports_url
     assert_select "a[href='#{exports_path}']", minimum: 2 # mobile and desktop menus
     sign_in_as(users(:data_manager))
@@ -280,9 +276,9 @@ class ExportsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     sign_in_as(users(:member))
     get operations_calendar_url
-    assert_select "a[href='#{exports_path}']", false
+    assert_select "a[href='#{exports_path}']", minimum: 2
     get exports_url
-    assert_redirected_to root_path
+    assert_response :success
     sign_out
     get exports_url
     assert_redirected_to login_path

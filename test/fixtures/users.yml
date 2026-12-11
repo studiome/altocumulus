@@ -46,3 +46,10 @@ admin_data_manager:
   password_digest: <%= BCrypt::Password.create("password") %>
   active: true
   locale: en
+
+viewer:
+  login_id: viewer@example.com
+  name: Viewer User
+  password_digest: <%= BCrypt::Password.create("password") %>
+  active: true
+  locale: en

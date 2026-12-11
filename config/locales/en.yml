@@ -283,6 +283,8 @@ en:
           attributes:
             base:
               cannot_remove_last_admin: "Cannot remove the last active admin"
+            roles:
+              viewer_exclusive: "cannot be combined with other roles when Viewer (read only) is selected"
             login_id:
               invalid_email_format: "is not a valid email address"
               invalid_username_format: "must be 3-32 characters using only lowercase letters, numbers, dots, underscores, or hyphens"
@@ -456,6 +458,7 @@ en:
         special_over: "%{name} needs %{used} lanes for %{minutes} min of cases but has %{capacity} lanes."
     user:
       role_options:
+        viewer: "Viewer (read only)"
         user: "User"
         data_manager: "Data Manager"
         admin: "Admin"

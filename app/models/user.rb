@@ -13,8 +13,10 @@ class User < ApplicationRecord
   # ApplicationController#require_data_manager and CaseDatabase*Controllers)
   # -- everything else about a case database (viewing, adding a patient,
   # entering values, exporting CSV) is open to every signed-in role, same as
-  # "user". "user" itself grants no privilege beyond being signed in.
-  ROLES = %w[user data_manager admin].freeze
+  # "user". "viewer" is read-only: it may look at everything a user can (and
+  # download CSV) but never writes, and cannot be combined with another role
+  # (see ApplicationController#forbid_viewer_writes). "user" itself grants no privilege beyond being signed in.
+  ROLES = %w[viewer user data_manager admin].freeze
   LOCALES = %w[en ja].freeze
 
   has_many :user_roles, dependent: :destroy, autosave: true
@@ -59,6 +61,7 @@ class User < ApplicationRecord
   validates :password, length: { minimum: 8 }, unless: -> { password.nil? }
   validate :password_must_not_be_blank_text, unless: -> { password.nil? }
   validate :roles_must_be_known
+  validate :viewer_must_be_exclusive
   validate :cannot_deactivate_or_demote_last_admin, on: :update
 
   scope :active, -> { where(active: true) }
@@ -138,6 +141,15 @@ class User < ApplicationRecord
     has_role?("data_manager")
   end
 
+  def viewer?
+    has_role?("viewer")
+  end
+
+  # Whether this user may change data (everyone except a read-only viewer).
+  def can_write?
+    !viewer?
+  end
+
   def user_role?
     has_role?("user")
   end
@@ -183,6 +195,10 @@ class User < ApplicationRecord
     return if @unknown_role_keys.blank?
 
     errors.add(:roles, :inclusion, value: @unknown_role_keys.join(", "))
+  end
+
+  def viewer_must_be_exclusive
+    errors.add(:roles, :viewer_exclusive) if viewer? && roles.size > 1
   end
 
   # role_admin_was/active_was no longer exist as column-backed methods now

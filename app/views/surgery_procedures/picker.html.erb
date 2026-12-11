@@ -46,7 +46,9 @@
     <%= render "shared/pagination", pagination: @pagination %>
 
     <div class="pt-2 text-center">
+      <% if can_write? %>
       <%= link_to t(".new_procedure_link"), new_surgery_procedure_path, class: "app-inline-link text-sm", data: { turbo_frame: "surgery_procedure_picker_frame" } %>
+      <% end %>
     </div>
   </div>
 <% end %>

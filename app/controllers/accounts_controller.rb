@@ -1,4 +1,7 @@
 class AccountsController < ApplicationController
+  # A viewer may still manage their own account and password.
+  skip_before_action :forbid_viewer_writes
+
   def show
     @user = current_user
   end

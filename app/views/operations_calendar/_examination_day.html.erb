@@ -15,8 +15,10 @@
   <% day_cell = capture do %>
     <td class="ledger-day" rowspan="<%= [ hospitalizations.size, 1 ].max %>">
       <span class="ledger-primary"><%= l(date, format: :with_weekday) %></span>
+      <% if can_write? %>
       <%= link_to t("reservations.links.new_reservation"), new_examination_path,
             class: "badge badge-sm badge-outline badge-primary print:hidden w-fit", aria: { label: t("reservations.links.new_reservation") + " " + l(date, format: :default) } %>
+      <% end %>
       <span class="ledger-secondary <%= "text-warning font-bold" if calendar.admission_warning?(date) %>">
         <%= t("operations_calendar.day.admissions_label") %> <span class="font-mono"><%= calendar.admission_count_for(date) %></span>
       </span>

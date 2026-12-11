@@ -48,7 +48,9 @@
                 <td class="font-mono"><%= hospitalization.deleted_at && l(hospitalization.deleted_at, format: :short_timestamp) %></td>
                 <td class="text-right flex justify-end gap-2">
                   <%= link_to t("common.view"), hospitalization, class: "btn btn-ghost btn-xs text-primary" %>
+                  <% if can_write? %>
                   <%= button_to t("hospitalizations.labels.restore"), restore_hospitalization_path(hospitalization), method: :patch, class: "btn btn-ghost btn-xs text-secondary" %>
+                  <% end %>
                 </td>
               </tr>
             <% end %>

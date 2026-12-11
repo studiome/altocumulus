@@ -74,6 +74,21 @@ class UserTest < ActiveSupport::TestCase
     assert user.data_manager?
   end
 
+  test "viewer is read only" do
+    viewer = users(:viewer)
+    assert viewer.viewer?
+    assert_not viewer.can_write?
+    assert users(:member).can_write?
+    assert users(:admin).can_write?
+  end
+
+  test "viewer cannot be combined with another role" do
+    user = User.new(login_id: "v@example.com", name: "V", password: "password", roles: %w[viewer user])
+    assert_not user.valid?
+    assert user.errors.of_kind?(:roles, :viewer_exclusive)
+    assert User.new(login_id: "v2@example.com", name: "V", password: "password", roles: %w[viewer]).valid?
+  end
+
   test "no roles is invalid" do
     user = User.new(login_id: "noroles@example.com", name: "No Roles", password: "password", roles: [])
     assert_not user.valid?
