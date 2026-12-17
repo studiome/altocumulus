@@ -12,6 +12,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     # headless Chrome's overlay ones: layout bugs that hide under a scrollbar
     # only show up with them.
     options.add_argument("--disable-features=OverlayScrollbar")
+    # Always render the light palette: headless Chrome follows the host's
+    # appearance, so on a Mac in dark mode the colour assertions (white
+    # ledger cells) would fail locally while passing on CI.
+    options.add_argument("--blink-settings=preferredColorScheme=1")
   end
 
   # System tests drive a real (headless) browser, so signing in has to go
