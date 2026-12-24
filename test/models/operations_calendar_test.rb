@@ -292,8 +292,10 @@ class OperationsCalendarTest < ActiveSupport::TestCase
     # The first date on/after Date.current that falls on the given wday
     # (0 = Sunday), so tests don't depend on which real-world day they run on.
     def next_wday(wday)
-      offset = (wday - Date.current.wday) % 7
-      Date.current + offset
+      date = Date.current + (wday - Date.current.wday) % 7
+      # The fixtures hold fixed-date holidays that the real "next" day can hit.
+      date += 7 while Holiday.exists?(date: date)
+      date
     end
 
     # Query-cache-disabled so that two sequential builds in the same test are
