@@ -8,8 +8,10 @@ import { liveFetch } from "live_update"
 // stream. No morphing: ledger-freeze keeps measured offsets as CSS variables
 // on the table, which a day swap leaves alone.
 //
-// A day whose editor is open (a form inside it, or focus inside it) is kept
-// pending and retried, so typing is never lost.
+// A day whose editor is open or on its way (a form or a loading frame inside
+// it, or focus inside it) is kept pending and retried, so typing is never lost.
+// This is checked before the fetch and again right before the swap, because the
+// editor may be opened in between.
 export default class extends Controller {
   static values = {
     dayUrl: String,          // calendar_day_path with the placeholder DATE
@@ -25,6 +27,7 @@ export default class extends Controller {
   connect() {
     this.pending = new Set()
     this.running = false
+    this.awaited = new WeakSet() // frame loads already waited for once
     this.refreshing = new Map()  // date => snapshot taken before the swap
     this.marked = new Map()      // date => Set of row keys carrying the marker
     this.offscreen = new Set()   // changed rows / bands outside the viewport
@@ -60,6 +63,12 @@ export default class extends Controller {
     this.refreshing.delete(date)
     const original = event.detail.render
     event.detail.render = async (stream) => {
+      const tbody = document.getElementById(target)
+      if (tbody && this.element.isConnected && this.editing(tbody)) {
+        this.pending.add(date)
+        this.schedule(this.retryValue)
+        return
+      }
       await original(stream)
       try { this.afterSwap(date, before) } catch (error) { console.error(error) }
     }
@@ -280,9 +289,22 @@ export default class extends Controller {
 
   editing(tbody) {
     if (tbody.querySelector("form")) return true
+    if (Array.from(tbody.querySelectorAll("turbo-frame")).some((frame) => this.loading(frame))) return true
 
     const active = document.activeElement
     return Boolean(active && tbody.contains(active) && active.matches("input, textarea, select, [contenteditable]"))
+  }
+
+  // Turbo clears [busy] when the response arrives, shortly before it renders it
+  // and sets [complete]. A load that failed never becomes complete, so a frame
+  // that is only incomplete holds the day back for one retry, not forever.
+  loading(frame) {
+    if (frame.hasAttribute("busy")) return true
+    if (!frame.hasAttribute("src") || frame.hasAttribute("complete")) return false
+    if (this.awaited.has(frame.loaded)) return false
+
+    this.awaited.add(frame.loaded)
+    return true
   }
 
   // false stops the run (the session is gone and the page is navigating).

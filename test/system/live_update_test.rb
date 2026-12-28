@@ -21,6 +21,44 @@ class LiveUpdateSystemTest < ApplicationSystemTestCase
     JS
   end
 
+  # Holds the note editor's frame request until release_editor (the frame is
+  # busy meanwhile, as on a slow connection).
+  def hold_editor_request
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:before-fetch-request", (event) => {
+        if (!event.target.id.startsWith("day-note-")) return
+        const { url, fetchOptions } = event.detail
+        event.detail.fetchRequest = { response: new Promise((resolve) => {
+          window.__releaseEditor = () => resolve(fetch(url.href, fetchOptions))
+          window.__failEditor = () => resolve(new Response("<html><body></body></html>", { status: 500, headers: { "Content-Type": "text/html" } }))
+        }) }
+      }, { once: true })
+    JS
+  end
+
+  # Holds the live update's own fetch of a day, answer already in hand.
+  def hold_day_refresh
+    page.execute_script(<<~JS)
+      const original = window.fetch
+      window.fetch = async (resource, options) => {
+        const response = await original(resource, options)
+        if (!String(resource.url || resource).includes("/calendar_days/#{DAY.iso8601}")) return response
+        window.fetch = original
+        await new Promise((resolve) => { window.__releaseDay = resolve })
+        return response
+      }
+    JS
+  end
+
+  def wait_for_js(expression)
+    Timeout.timeout(10) { sleep 0.05 until page.evaluate_script("Boolean(#{expression})") }
+  end
+
+  def open_note_editor
+    find("tbody#day-#{DAY.iso8601}").hover
+    within("tbody#day-#{DAY.iso8601}") { click_on "Add note" }
+  end
+
   test "a calendar day picks up a surgery changed elsewhere" do
     visit operations_calendar_path(start: "2026-03-01", days: 7)
     wait_for_live_connection
@@ -67,6 +105,58 @@ class LiveUpdateSystemTest < ApplicationSystemTestCase
     end
 
     within("turbo-frame#day-note-#{DAY.iso8601}") { click_on "Cancel" }
+    within("tbody#day-#{DAY.iso8601}") { assert_text "Jane Smith", wait: 10 }
+  end
+
+  test "a day whose note editor is still loading is not replaced" do
+    visit operations_calendar_path(start: "2026-03-01", days: 7)
+    wait_for_live_connection
+    hold_editor_request
+    open_note_editor
+    wait_for_js("window.__releaseEditor")
+
+    surgeries(:two).update!(surgery_date: DAY)
+    sleep 1.5 # well past the debounce
+    within("tbody#day-#{DAY.iso8601}") { assert_no_text "Jane Smith" }
+
+    page.execute_script("window.__releaseEditor()")
+    within("turbo-frame#day-note-#{DAY.iso8601}") do
+      assert_field "Note"
+      click_on "Cancel"
+    end
+    within("tbody#day-#{DAY.iso8601}") { assert_text "Jane Smith", wait: 10 }
+  end
+
+  test "a note editor opened while the day is being fetched is not replaced" do
+    visit operations_calendar_path(start: "2026-03-01", days: 7)
+    wait_for_live_connection
+    hold_day_refresh
+    surgeries(:two).update!(surgery_date: DAY)
+    wait_for_js("window.__releaseDay")
+
+    open_note_editor
+    within("turbo-frame#day-note-#{DAY.iso8601}") { fill_in "Note", with: "Typing in progress" }
+    page.execute_script("window.__releaseDay()")
+    sleep 1
+    within("tbody#day-#{DAY.iso8601}") do
+      assert_field "Note", with: "Typing in progress"
+      assert_no_text "Jane Smith"
+    end
+
+    within("turbo-frame#day-note-#{DAY.iso8601}") { click_on "Cancel" }
+    within("tbody#day-#{DAY.iso8601}") { assert_text "Jane Smith", wait: 10 }
+  end
+
+  test "a note editor that failed to load does not stop the day's updates" do
+    visit operations_calendar_path(start: "2026-03-01", days: 7)
+    wait_for_live_connection
+    hold_editor_request
+    open_note_editor
+    wait_for_js("window.__failEditor")
+    page.execute_script("window.__failEditor()")
+    assert_no_selector "turbo-frame#day-note-#{DAY.iso8601}[busy]"
+
+    surgeries(:two).update!(surgery_date: DAY)
     within("tbody#day-#{DAY.iso8601}") { assert_text "Jane Smith", wait: 10 }
   end
 
