@@ -13,8 +13,10 @@
     </div>
   <% end %>
 
-  <% if surgery.persisted? %>
-    <%= render "shared/edit_guard", records: [ surgery ], edit_path: edit_surgery_path(surgery) %>
+  <% versioned = surgery.versioned_records %>
+  <% if versioned.any? %>
+    <%= render "shared/edit_guard", records: versioned,
+          edit_path: surgery.persisted? ? edit_surgery_path(surgery) : new_surgery_path(patient_id: surgery.patient_id, hospitalization_id: surgery.hospitalization_id, surgery_date: surgery.surgery_date) %>
   <% end %>
 
   <% if patients.none? %>
@@ -227,14 +229,20 @@
     <%= form.number_field :operation_order, class: "input w-full focus:input-primary", min: 1, step: 1, placeholder: t(".operation_order_placeholder") %>
   </div>
 
+  <% submitted = params[:surgery] %>
+  <% typed_comment = submitted[:hospitalization_clinical_comment] if submitted.respond_to?(:key?) && submitted.key?(:hospitalization_clinical_comment) %>
   <% if surgery.active_hospitalization %>
     <div class="app-field">
       <%= label_tag "surgery_hospitalization_clinical_comment", t("hospitalizations.labels.clinical_comment"), class: "app-field-label" %>
       <%= text_area_tag "surgery[hospitalization_clinical_comment]",
-                        (params.dig(:surgery, :hospitalization_clinical_comment) if params[:surgery].respond_to?(:key?) && params[:surgery].key?(:hospitalization_clinical_comment)) || surgery.hospitalization.clinical_comment,
+                        typed_comment || surgery.hospitalization.clinical_comment,
                         id: "surgery_hospitalization_clinical_comment", class: "textarea w-full focus:textarea-primary", rows: 3 %>
       <p class="text-xs text-base-content/60 mt-1"><%= t(".clinical_comment_hint") %></p>
     </div>
+  <% elsif typed_comment && surgery.hospitalization&.deleted? %>
+    <%# Deleted since the form was opened: keep the user's own text in the
+        submission, so saving still says that the comment was not saved. %>
+    <%= hidden_field_tag "surgery[hospitalization_clinical_comment]", typed_comment, id: nil %>
   <% end %>
 
   <div class="pt-4">

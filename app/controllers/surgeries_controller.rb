@@ -43,21 +43,25 @@ class SurgeriesController < ApplicationController
     @surgery = Surgery.new(surgery_params)
 
     respond_to do |format|
-      if save_surgery { @surgery.save && save_clinical_comment }
+      # Opened for a hospitalization, the new form also writes its comment.
+      saved = guarded_save(*@surgery.versioned_records) do
+        save_surgery { @surgery.save && save_clinical_comment }
+      end
+      if saved
         format.html { redirect_after_save(t(".success_notice")) }
         format.json { render :show, status: :created, location: @surgery }
       else
         set_form_collections
         build_surgery_procedure_selections if @surgery.surgery_procedure_selections.empty?
         format.html { render :new, status: :unprocessable_entity }
-        format.json { render json: @surgery.errors, status: :unprocessable_entity }
+        format.json { edit_failure_json(@surgery.errors) }
       end
     end
   end
 
   def update
     respond_to do |format|
-      saved = guarded_save(@surgery, on_conflict: -> { @surgery.assign_attributes(surgery_params) }) do
+      saved = guarded_save(*@surgery.versioned_records, on_conflict: -> { @surgery.assign_attributes(surgery_params) }) do
         save_surgery { @surgery.update(surgery_params) && save_clinical_comment }
       end
       if saved

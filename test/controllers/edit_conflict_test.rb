@@ -142,6 +142,158 @@ class EditConflictTest < ActionDispatch::IntegrationTest
     assert_select "input[name=edit_version][value=?]", EditVersion.for(surgery).to_s
   end
 
+  # The token a freshly opened form carries.
+  def form_token(url)
+    get url
+    css_select("input[name=edit_version]").first&.[]("value")
+  end
+
+  # ---- surgeries: the clinical comment belongs to the hospitalization ----
+
+  def linked_surgery
+    surgeries(:one).tap do |surgery|
+      surgery.update!(hospitalization: hospitalizations(:one))
+      hospitalizations(:one).update!(clinical_comment: "Old comment")
+    end
+  end
+
+  # What the surgery edit form submits when the comment was left alone.
+  def stale_surgery_params(surgery, comment: "Old comment")
+    { hospitalization_id: surgery.hospitalization_id, operator_name: "Dr. Mine", hospitalization_clinical_comment: comment }
+  end
+
+  test "surgeries: a comment changed meanwhile through the hospitalization is not silently reverted" do
+    surgery = linked_surgery
+    hospitalization = surgery.hospitalization
+    token = form_token(edit_surgery_url(surgery))
+    changed_by_member(hospitalization, clinical_comment: "Their comment")
+
+    patch surgery_url(surgery), params: { surgery: stale_surgery_params(surgery), edit_version: token }
+
+    assert_conflict_page(surgery, edit_path: edit_surgery_path(surgery), typed: "Dr. Mine", models: [ surgery, hospitalization ])
+    assert_select "textarea#surgery_hospitalization_clinical_comment", text: /Old comment/
+    assert_equal "Their comment", hospitalization.reload.clinical_comment
+    assert_not_equal "Dr. Mine", surgery.reload.operator_name
+
+    patch surgery_url(surgery), params: { surgery: stale_surgery_params(surgery), edit_version: token, overwrite: "1" }
+
+    assert_response :redirect
+    assert_equal "Dr. Mine", surgery.reload.operator_name
+    assert_equal "Old comment", hospitalization.reload.clinical_comment
+  end
+
+  test "surgeries: the edit form's token covers the linked hospitalization and watches it" do
+    surgery = linked_surgery
+    hospitalization = surgery.hospitalization
+    changed_by_member(hospitalization, reason: "Later change")
+
+    get edit_surgery_url(surgery)
+
+    assert_select "input[name=edit_version][value=?]", EditVersion.for(surgery, hospitalization).to_s
+    assert_select "[data-controller~=live-edit-notice][data-live-edit-notice-records-value=?]", "Surgery:#{surgery.id} Hospitalization:#{hospitalization.id}"
+
+    patch surgery_url(surgery), params: { surgery: stale_surgery_params(surgery, comment: "Mine"), edit_version: EditVersion.for(surgery, hospitalization) }
+
+    assert_response :redirect
+    assert_equal "Mine", hospitalization.reload.clinical_comment
+  end
+
+  test "surgeries: the stored link is versioned, not the submitted one" do
+    surgery = linked_surgery
+    hospitalization = surgery.hospitalization
+    token = EditVersion.for(surgery, hospitalization)
+    changed_by_member(hospitalization, clinical_comment: "Their comment")
+
+    patch surgery_url(surgery), params: { surgery: { hospitalization_id: "", operator_name: "Dr. Mine" }, edit_version: token }
+
+    assert_response :unprocessable_entity
+    assert_select "input[name=edit_version][value=?]", EditVersion.for(surgery, hospitalization).to_s
+    assert_equal hospitalization, surgery.reload.hospitalization
+  end
+
+  test "surgeries: a hospitalization deleted meanwhile warns, then saves the surgery and says the comment was not saved" do
+    surgery = linked_surgery
+    hospitalization = surgery.hospitalization
+    token = form_token(edit_surgery_url(surgery))
+    Current.set(user: users(:admin)) { hospitalization.update!(clinical_comment: "Secret deleted comment") }
+    Current.set(user: users(:admin)) { hospitalization.discard! }
+    sign_in_as users(:member)
+
+    patch surgery_url(surgery), params: { surgery: stale_surgery_params(surgery, comment: "My comment"), edit_version: token }
+
+    assert_response :unprocessable_entity
+    assert_select "button[name=overwrite]"
+    assert_not_includes response.body, "Secret deleted comment"
+    assert_select "textarea#surgery_hospitalization_clinical_comment", count: 0
+    assert_select "input[type=hidden][name='surgery[hospitalization_clinical_comment]'][value=?]", "My comment"
+    fresh = css_select("input[name=edit_version]").first["value"]
+    assert_equal EditVersion.for(surgery, hospitalization).to_s, fresh
+
+    patch surgery_url(surgery), params: { surgery: stale_surgery_params(surgery, comment: "My comment"), edit_version: token, overwrite: "1" }
+
+    assert_response :redirect
+    assert_equal I18n.t("surgeries.clinical_comment_not_saved"), flash[:alert]
+    assert_equal "Dr. Mine", surgery.reload.operator_name
+    assert_equal "Secret deleted comment", hospitalization.reload.clinical_comment
+
+    patch surgery_url(surgery), params: { surgery: stale_surgery_params(surgery, comment: "No token"), edit_version: EditVersion.for(surgery, hospitalization) }
+    assert_equal I18n.t("surgeries.clinical_comment_not_saved"), flash[:alert]
+  end
+
+  # ---- the new surgery form opened for a hospitalization ----
+
+  def new_surgery_params(hospitalization, comment:)
+    {
+      patient_id: hospitalization.patient_id, hospitalization_id: hospitalization.id, surgery_date: "2026-03-02",
+      anesthesia_method: "General", duration_hours: "1", operator_name: "Dr. New",
+      hospitalization_clinical_comment: comment,
+      surgery_procedure_selections_attributes: { "0" => { surgery_procedure_id: surgery_procedures(:appendectomy).id } }
+    }
+  end
+
+  test "new surgery: a stale comment is not written over a newer one" do
+    hospitalization = hospitalizations(:one)
+    hospitalization.update!(clinical_comment: "Old comment")
+    get new_surgery_url(patient_id: hospitalization.patient_id, hospitalization_id: hospitalization.id)
+    token = css_select("input[name=edit_version]").first&.[]("value")
+    changed_by_member(hospitalization, clinical_comment: "Their comment")
+
+    assert_no_difference "Surgery.count" do
+      post surgeries_url, params: { surgery: new_surgery_params(hospitalization, comment: "Old comment"), edit_version: token }.compact
+    end
+
+    assert_response :unprocessable_entity
+    assert_select "[role=alert]", text: /Member User/
+    assert_select "button[name=overwrite][value='1']"
+    assert_select "input[name=edit_version][value=?]", EditVersion.for(hospitalization).to_s
+    assert_select "input[name='surgery[operator_name]'][value=?]", "Dr. New"
+    assert_select "textarea#surgery_hospitalization_clinical_comment", text: /Old comment/
+    assert_equal "Their comment", hospitalization.reload.clinical_comment
+
+    assert_difference "Surgery.count", 1 do
+      post surgeries_url, params: { surgery: new_surgery_params(hospitalization, comment: "Old comment"), edit_version: token, overwrite: "1" }
+    end
+    assert_equal "Old comment", hospitalization.reload.clinical_comment
+  end
+
+  test "new surgery: the form carries the hospitalization's token and watches it, and a current one saves" do
+    hospitalization = hospitalizations(:one)
+    get new_surgery_url(patient_id: hospitalization.patient_id, hospitalization_id: hospitalization.id)
+
+    assert_select "input[name=edit_version][value=?]", EditVersion.for(hospitalization).to_s
+    assert_select "[data-controller~=live-edit-notice][data-live-edit-notice-records-value=?]", "Hospitalization:#{hospitalization.id}"
+
+    assert_difference "Surgery.count", 1 do
+      post surgeries_url, params: { surgery: new_surgery_params(hospitalization, comment: "Mine"), edit_version: EditVersion.for(hospitalization) }
+    end
+    assert_equal "Mine", hospitalization.reload.clinical_comment
+  end
+
+  test "new surgery without a hospitalization carries no token" do
+    get new_surgery_url
+    assert_select "input[name=edit_version]", count: 0
+  end
+
   # ---- reservations ----
 
   test "reservations: the version covers the hospitalization and its surgery" do

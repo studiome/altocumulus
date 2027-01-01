@@ -232,6 +232,15 @@ class Surgery < ApplicationRecord
     hospitalization unless hospitalization&.deleted?
   end
 
+  # The records whose EditVersion guards the surgery forms: the surgery and
+  # the hospitalization whose clinical comment they also write. That is the
+  # link stored in the database (a deleted one included), not a submitted one;
+  # a new surgery has only the one its form was opened for.
+  def versioned_records
+    linked_id = persisted? ? hospitalization_id_in_database : hospitalization_id
+    [ self, linked_id && Hospitalization.find_by(id: linked_id) ].compact.select(&:persisted?)
+  end
+
   def effective_team
     team || (team_undecided? ? nil : hospitalization&.team)
   end

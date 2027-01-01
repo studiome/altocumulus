@@ -54,4 +54,39 @@ class EditConflictSystemTest < ApplicationSystemTestCase
     # (the form watches only the hospitalization and its surgery).
     assert_no_text "Another user has just updated this record"
   end
+
+  test "the surgery form is warned when the hospitalization's comment changed, and can overwrite" do
+    hospitalization = hospitalizations(:one)
+    hospitalization.update!(clinical_comment: "Old comment")
+    surgery = surgeries(:one)
+    surgery.update!(hospitalization: hospitalization)
+    visit edit_surgery_path(surgery)
+    wait_for_live_connection
+    fill_in "surgery_operator_name", with: "Dr. Mine"
+
+    Current.set(user: users(:member)) { hospitalization.update!(clinical_comment: "Their comment") }
+    assert_text "Another user has just updated this record"
+    find("input[type=submit]").click
+
+    assert_selector "[role=alert]", text: "Member User"
+    assert_field "surgery_operator_name", with: "Dr. Mine"
+    assert_equal "Their comment", hospitalization.reload.clinical_comment
+
+    click_on "Save anyway"
+
+    assert_current_path operations_calendar_path, ignore_query: true
+    assert_equal "Old comment", hospitalization.reload.clinical_comment
+  end
+
+  test "the new surgery form of a hospitalization is warned too" do
+    hospitalization = hospitalizations(:one)
+    hospitalization.update!(clinical_comment: "Old comment")
+    visit new_surgery_path(patient_id: hospitalization.patient_id, hospitalization_id: hospitalization.id)
+    wait_for_live_connection
+
+    Current.set(user: users(:member)) { hospitalization.update!(clinical_comment: "Their comment") }
+
+    assert_text "Another user has just updated this record"
+    assert_link "Load the latest"
+  end
 end
