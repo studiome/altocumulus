@@ -427,6 +427,29 @@ class WeeklySurgerySchedulePdfTest < ActiveSupport::TestCase
     end
   end
 
+
+  test "the team column takes nothing from a discarded hospitalization" do
+    date = Date.new(2026, 10, 20)
+    patient = new_patient
+    hospitalization = create_hospitalization(patient, scheduled_admission_date: date - 2, team: teams(:blue))
+    surgery = create_surgery(patient, date)
+    surgery.update!(hospitalization: hospitalization)
+    surgery.update_columns(team_id: nil, team_undecided: false)
+
+    with_site_config("features" => { "teams" => true }, "ledger_columns" => { "weekly_pdf" => %w[patient team] }) do
+      assert_includes render_text(date - 1), "Blue Team"
+
+      hospitalization.update_columns(deleted_at: Time.current)
+      text = render_text(date - 1)
+      assert_includes text, patient.name
+      assert_not_includes text, "Blue Team"
+      assert_not_includes text, "Alpha"
+
+      hospitalization.update_columns(team_id: nil, team_undecided: true)
+      assert_not_includes render_text(date - 1), I18n.t("teams.undecided_badge", locale: :en)
+    end
+  end
+
   private
 
     # Font sizes of the text the PDF sets (the `Tf` operators of every page).

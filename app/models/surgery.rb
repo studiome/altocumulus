@@ -227,8 +227,6 @@ class Surgery < ApplicationRecord
     department&.name.presence || surgery_location&.name.presence
   end
 
-  # Own team, else the hospitalization's (unless the surgery itself was left
-  # undecided).
   # The hospitalization this surgery is part of, unless it was deleted (a
   # deleted one is hidden from the surgery screens and ledgers).
   def active_hospitalization
@@ -244,12 +242,14 @@ class Surgery < ApplicationRecord
     [ self, linked_id && Hospitalization.find_by(id: linked_id) ].compact.select(&:persisted?)
   end
 
+  # Own team, else the active hospitalization's (unless the surgery itself was
+  # left undecided).
   def effective_team
-    team || (team_undecided? ? nil : hospitalization&.team)
+    team || (team_undecided? ? nil : active_hospitalization&.team)
   end
 
   def effective_team_undecided?
-    effective_team.nil? && (team_undecided? || hospitalization&.team_undecided? == true)
+    effective_team.nil? && (team_undecided? || active_hospitalization&.team_undecided? == true)
   end
 
   def team_display_date

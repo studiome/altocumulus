@@ -68,4 +68,23 @@ class CalendarDaysControllerTest < ActionDispatch::IntegrationTest
     get calendar_day_url(DATE), headers: TURBO
     assert_equal users(:member).id, request.session[:user_id]
   end
+
+  test "a day shows no team from a discarded hospitalization" do
+    config = { "features" => { "teams" => true }, "ledger_columns" => { "operations_calendar" => %w[patient team] } }
+    surgery = surgeries(:one)
+    hospitalization = hospitalizations(:one)
+    surgery.update_columns(hospitalization_id: hospitalization.id, patient_id: hospitalization.patient_id,
+                           team_id: nil, team_undecided: false, surgery_date: Date.new(2026, 10, 20))
+
+    with_site_config(config) do
+      [ { team_id: teams(:blue).id }, { team_id: nil, team_undecided: true } ].each do |answer|
+        hospitalization.update_columns(answer.merge(deleted_at: Time.current))
+        get calendar_day_url("2026-10-20"), params: { view: "surgery" }, headers: TURBO
+
+        assert_select "template tbody tr.oc-surgery", 1
+        assert_select "tr.oc-surgery .badge", text: "Blue Team", count: 0
+        assert_select "tr.oc-surgery .badge", text: I18n.t("teams.undecided_badge"), count: 0
+      end
+    end
+  end
 end

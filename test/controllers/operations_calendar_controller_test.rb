@@ -426,4 +426,24 @@ class OperationsCalendarControllerTest < ActionDispatch::IntegrationTest
       end
     end
   end
+
+  test "the team column shows nothing from a discarded hospitalization" do
+    config = { "features" => { "teams" => true }, "ledger_columns" => { "operations_calendar" => %w[patient team] } }
+    surgery = surgeries(:one)
+    hospitalization = hospitalizations(:one)
+    surgery.update_columns(hospitalization_id: hospitalization.id, patient_id: hospitalization.patient_id,
+                           team_id: nil, team_undecided: false, surgery_date: Date.new(2026, 10, 20))
+
+    with_site_config(config) do
+      [ { team_id: teams(:blue).id }, { team_id: nil, team_undecided: true } ].each do |answer|
+        hospitalization.update_columns(answer.merge(deleted_at: Time.current))
+        get operations_calendar_url, params: { start: "2026-10-20", days: 1 }
+
+        assert_select "tr.oc-surgery", 1
+        assert_select "tr.oc-surgery .badge", text: "Blue Team", count: 0
+        assert_select "tr.oc-surgery .badge", text: I18n.t("teams.undecided_badge"), count: 0
+        assert_select "tr.oc-surgery", text: /Alpha/, count: 0
+      end
+    end
+  end
 end

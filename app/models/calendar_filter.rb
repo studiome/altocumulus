@@ -16,9 +16,10 @@ class CalendarFilter
 
   # Surgery rows are joined to their hospitalization (LEFT JOIN, may be absent).
   # A surgery left undecided on its own has no effective team, whatever its
-  # hospitalization says.
-  SURGERY_TEAM = "(CASE WHEN surgeries.team_undecided THEN NULL ELSE COALESCE(surgeries.team_id, hospitalizations.team_id) END)".freeze
-  SURGERY_TEAM_UNDECIDED = "(#{SURGERY_TEAM} IS NULL AND (surgeries.team_undecided OR hospitalizations.team_undecided))".freeze
+  # hospitalization says. A discarded hospitalization lends nothing (see
+  # Surgery#effective_team).
+  SURGERY_TEAM = "(CASE WHEN surgeries.team_undecided THEN NULL ELSE COALESCE(surgeries.team_id, CASE WHEN hospitalizations.deleted_at IS NULL THEN hospitalizations.team_id END) END)".freeze
+  SURGERY_TEAM_UNDECIDED = "(#{SURGERY_TEAM} IS NULL AND (surgeries.team_undecided OR (hospitalizations.deleted_at IS NULL AND hospitalizations.team_undecided)))".freeze
   HOSPITALIZATION_DATE = "COALESCE(hospitalizations.scheduled_procedure_date, hospitalizations.admission_date, hospitalizations.scheduled_admission_date)".freeze
 
   SURGERY_TEAM_MEMBER = <<~SQL.squish.freeze

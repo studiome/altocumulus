@@ -133,4 +133,29 @@ class CalendarFilterTest < ActiveSupport::TestCase
       assert_empty filter(mine: true, team_id: teams(:blue).id).apply_to_hospitalizations(scope)
     end
   end
+
+  test "the team filter and mine ignore a discarded hospitalization's team" do
+    with_site_config("features" => { "teams" => true }) do
+      date = Date.new(2026, 10, 15)
+      @surgery.update_columns(surgery_date: date)
+      @hospitalization.update_columns(team_id: teams(:blue).id, deleted_at: Time.current)
+
+      assert_empty filter(team_id: teams(:blue).id).surgery_ids([ date ])
+      assert_not_includes filter(mine: true).surgery_ids([ date ]), @surgery.id
+
+      @surgery.update_columns(team_id: teams(:blue).id)
+      assert_equal [ @surgery.id ], filter(team_id: teams(:blue).id).surgery_ids([ date ]).to_a
+      assert_includes filter(mine: true).surgery_ids([ date ]), @surgery.id
+    end
+  end
+
+  test "the undecided filter ignores a discarded hospitalization" do
+    with_site_config("features" => { "teams" => true }) do
+      @hospitalization.update_columns(team_undecided: true, deleted_at: Time.current)
+      assert_empty filter(team_undecided: true).surgery_ids(@dates)
+
+      @surgery.update_columns(team_undecided: true)
+      assert_equal [ @surgery.id ], filter(team_undecided: true).surgery_ids(@dates).to_a
+    end
+  end
 end

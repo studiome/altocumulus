@@ -124,4 +124,23 @@ class TeamAssignmentScreensTest < ActionDispatch::IntegrationTest
     get surgery_url(@surgery)
     assert_select ".team-badge", false
   end
+
+  test "a surgery page shows no team from a discarded hospitalization, to admins or others" do
+    @surgery.update_columns(hospitalization_id: @hospitalization.id, patient_id: @hospitalization.patient_id,
+                            surgery_date: Date.new(2026, 10, 19))
+
+    with_site_config(@config) do
+      [ users(:admin), users(:member) ].each do |user|
+        sign_in_as(user)
+        [ { team_id: teams(:blue).id }, { team_id: nil, team_undecided: true } ].each do |answer|
+          @hospitalization.update_columns(answer.merge(deleted_at: Time.current))
+          get surgery_url(@surgery)
+
+          assert_response :success
+          assert_select ".team-badge", false, "#{user.name} #{answer}"
+          assert_select ".team-members", false
+        end
+      end
+    end
+  end
 end

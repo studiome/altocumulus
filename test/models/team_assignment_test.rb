@@ -167,6 +167,44 @@ class TeamAssignmentTest < ActiveSupport::TestCase
     assert_not @hospitalization.effective_team_undecided?
   end
 
+
+  test "a discarded hospitalization lends its surgery no team, until restored" do
+    @hospitalization.update_columns(team_id: @team.id)
+    surgery = surgeries(:three)
+    surgery.update_columns(hospitalization_id: @hospitalization.id, surgery_date: Date.new(2026, 10, 19))
+
+    @hospitalization.update_columns(deleted_at: Time.current)
+    surgery.reload
+    assert_nil surgery.effective_team
+    assert_nil surgery.team_term
+    assert_nil surgery.team_members_display
+    assert_not surgery.effective_team_undecided?
+
+    surgery.team = teams(:red)
+    assert_equal teams(:red), surgery.effective_team
+
+    @hospitalization.update_columns(deleted_at: nil)
+    surgery.reload
+    assert_equal @team, surgery.effective_team
+    assert_includes surgery.team_members_display, "Alpha"
+  end
+
+  test "a discarded hospitalization does not leave its surgery team undecided" do
+    @hospitalization.update_columns(team_undecided: true, deleted_at: Time.current)
+    surgery = surgeries(:three)
+    surgery.update_columns(hospitalization_id: @hospitalization.id)
+    surgery.reload
+    assert_not surgery.effective_team_undecided?
+
+    surgery.team_undecided = true
+    assert surgery.effective_team_undecided?
+
+    surgery.team_undecided = false
+    @hospitalization.update_columns(deleted_at: nil)
+    surgery.reload
+    assert surgery.effective_team_undecided?
+  end
+
   private
 
     def build_surgery(**attributes)
