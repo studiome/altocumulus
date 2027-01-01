@@ -39,13 +39,19 @@ module ExportFields
             field(:anesthesia_method) { |s| s.anesthesia_method },
             field(:operator) { |s| s.operator_name },
             field(:assistant) { |s| s.assistant_name },
-            field(:team, teams: true, includes: team_includes) { |s| team_name(s) },
-            field(:team_members, teams: true, includes: team_includes) { |s| team_members(s) },
+            field(:team, teams: true, includes: team_includes) { |s| team_name(s) unless team_of_deleted_hospitalization?(s) },
+            field(:team_members, teams: true, includes: team_includes) { |s| team_members(s) unless team_of_deleted_hospitalization?(s) },
             field(:location, includes: [ :surgery_location ]) { |s| s.surgery_location&.name },
             field(:performing_department, includes: [ :performing_department ]) { |s| s.performing_department&.name },
             field(:partner_department, includes: [ :department ]) { |s| s.department&.name },
             field(:backup_intervention) { |s| s.backup_intervention_label }
           ]
+        end
+
+        # A surgery without its own answer inherits its hospitalization's
+        # team; a discarded hospitalization must not show up in an export.
+        def team_of_deleted_hospitalization?(surgery)
+          surgery.team.nil? && !surgery.team_undecided? && surgery.hospitalization&.deleted?
         end
 
         def team_includes

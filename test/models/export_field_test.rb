@@ -166,6 +166,39 @@ class ExportFieldTest < ActiveSupport::TestCase
     end
   end
 
+  test "a discarded hospitalization lends no team to a surgery export" do
+    surgery = linked_surgery(team_id: teams(:blue).id)
+    surgery.update_columns(team_id: nil, surgery_date: Date.new(2026, 10, 19))
+    surgery.hospitalization.update_columns(deleted_at: Time.current)
+    surgery.reload
+
+    with_site_config("features" => { "teams" => true }) do
+      assert_nil value(:surgery, :team, surgery)
+      assert_nil value(:surgery, :team_members, surgery)
+
+      surgery.hospitalization.update_columns(team_id: nil, team_undecided: true)
+      surgery.reload
+      assert_nil value(:surgery, :team, surgery)
+      assert_nil value(:surgery, :team_members, surgery)
+    end
+  end
+
+  test "a surgery keeps its own team or undecided answer when its hospitalization is discarded" do
+    surgery = linked_surgery(deleted_at: Time.current)
+    surgery.update_columns(team_id: teams(:blue).id, surgery_date: Date.new(2026, 10, 19))
+    surgery.reload
+
+    with_site_config("features" => { "teams" => true }) do
+      assert_equal "Blue Team", value(:surgery, :team, surgery)
+      assert_includes value(:surgery, :team_members, surgery), "Alpha"
+
+      surgery.update_columns(team_id: nil, team_undecided: true)
+      surgery.reload
+      assert_equal I18n.t("teams.undecided_badge"), value(:surgery, :team, surgery)
+      assert_nil value(:surgery, :team_members, surgery)
+    end
+  end
+
   # --- hospitalization values ---------------------------------------------
 
   test "hospitalization fields read the hospitalization and its patient" do
