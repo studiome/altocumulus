@@ -52,7 +52,7 @@ class Hospitalization < ApplicationRecord
   belongs_to :created_by, class_name: "User", optional: true
   has_many :surgeries, dependent: :nullify
   has_many :hospitalization_diagnoses, -> { order(:id) }, dependent: :destroy, inverse_of: :hospitalization
-  has_many :diagnoses, through: :hospitalization_diagnoses
+  has_many :diagnoses, through: :hospitalization_diagnoses, dependent: :destroy # see Surgery#patient_diagnoses
   accepts_nested_attributes_for :hospitalization_diagnoses,
                                 allow_destroy: true,
                                 reject_if: ->(attributes) { attributes["diagnosis_id"].blank? }

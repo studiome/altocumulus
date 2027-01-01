@@ -27,9 +27,12 @@ class Surgery < ApplicationRecord
   belongs_to :surgery_location, optional: true
   belongs_to :surgical_device, optional: true
   has_many :surgery_diagnosis_links, dependent: :destroy
-  has_many :patient_diagnoses, through: :surgery_diagnosis_links
+  # dependent: :destroy on the through associations: removing one by assignment
+  # (patient_diagnosis_ids=) must run the join row's callbacks (audit event,
+  # live update); the default deletes the rows without them.
+  has_many :patient_diagnoses, through: :surgery_diagnosis_links, dependent: :destroy
   has_many :surgery_procedure_selections, -> { order(:id) }, dependent: :destroy, inverse_of: :surgery
-  has_many :selected_surgery_procedures, through: :surgery_procedure_selections, source: :surgery_procedure
+  has_many :selected_surgery_procedures, through: :surgery_procedure_selections, source: :surgery_procedure, dependent: :destroy
 
   accepts_nested_attributes_for :surgery_procedure_selections,
                                 allow_destroy: true,
