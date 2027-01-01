@@ -23,6 +23,7 @@ class AuditEventsController < ApplicationController
       # current filters match: the point of the export is to take the log out
       # of the app, which one page of 25 cannot do.
       format.csv do
+        record_access_log(user: current_user, event: "export")
         send_data audit_events_csv(scope),
                   type: "text/csv; charset=utf-8",
                   filename: "audit_log_#{Time.current.strftime('%Y%m%d_%H%M%S')}.csv"

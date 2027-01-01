@@ -265,6 +265,22 @@ class AuditEventsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to login_path
   end
 
+  test "each csv download is recorded in the access log" do
+    assert_difference -> { AccessLog.where(event: "export").count }, 2 do
+      2.times { get audit_events_url(format: :csv) }
+    end
+    log = AccessLog.where(event: "export").recent_first.first
+    assert_equal users(:admin), log.user
+    assert_includes log.last_url, "audit_events.csv"
+  end
+
+  test "reading the audit log on screen records no export" do
+    assert_no_difference -> { AccessLog.count } do
+      get audit_events_url
+      get audit_event_url(@patient_event)
+    end
+  end
+
   test "only read routes exist" do
     post audit_events_url
     assert_response :not_found
