@@ -943,6 +943,68 @@ class SurgeriesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/secret note/, response.body)
   end
 
+  test "json hides a deleted hospitalization's id from non-admins" do
+    link_deleted_hospitalization
+    sign_out
+    sign_in_as(users(:member))
+
+    get surgery_url(@surgery, format: :json)
+    json = response.parsed_body
+    assert json.key?("hospitalization_id")
+    assert_nil json["hospitalization_id"]
+
+    get surgeries_url(format: :json, all: "1")
+    row = response.parsed_body.find { |surgery| surgery["id"] == @surgery.id }
+    assert row.key?("hospitalization_id")
+    assert_nil row["hospitalization_id"]
+  end
+
+  test "json create and update answers hide a deleted hospitalization's id from non-admins" do
+    hosp = link_deleted_hospitalization
+    sign_out
+    sign_in_as(users(:member))
+
+    patch surgery_url(@surgery, format: :json), params: { surgery: { operator_name: "Dr. Json" } }
+    assert_response :ok
+    assert_nil response.parsed_body.fetch("hospitalization_id")
+    assert_equal hosp.id, @surgery.reload.hospitalization_id
+  end
+
+  test "json keeps a deleted hospitalization's id for admins" do
+    hosp = link_deleted_hospitalization
+
+    get surgery_url(@surgery, format: :json)
+    assert_equal hosp.id, response.parsed_body["hospitalization_id"]
+
+    get surgeries_url(format: :json, all: "1")
+    assert_equal hosp.id, response.parsed_body.find { |surgery| surgery["id"] == @surgery.id }["hospitalization_id"]
+  end
+
+  test "json keeps an active hospitalization's id for non-admins" do
+    @surgery.update_columns(hospitalization_id: hospitalizations(:one).id)
+    sign_out
+    sign_in_as(users(:member))
+
+    get surgery_url(@surgery, format: :json)
+    assert_equal hospitalizations(:one).id, response.parsed_body["hospitalization_id"]
+  end
+
+  test "json index loads the hospitalizations in one query" do
+    surgeries(:one).update_columns(hospitalization_id: hospitalizations(:one).id)
+    surgeries(:two).update_columns(hospitalization_id: hospitalizations(:two).id)
+    sign_out
+    sign_in_as(users(:member))
+
+    queries = []
+    counter = ->(_n, _s, _f, _i, payload) { queries << payload[:sql] if payload[:sql].include?('FROM "hospitalizations"') }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+      get surgeries_url(format: :json, all: "1")
+    end
+
+    assert_response :success
+    assert_equal 1, queries.size, queries.join("\n")
+  end
+
   test "show still links a deleted hospitalization for admins" do
     hosp = link_deleted_hospitalization
 

@@ -13,6 +13,8 @@ class SurgeriesController < ApplicationController
     scope = Surgery.includes(:patient, :department, :surgery_location, :surgical_device, { patient_diagnoses: :diagnosis }, { surgery_procedure_selections: :surgery_procedure })
                     .filtered(**index_filters)
                     .ascending_by_surgery_date
+    # The JSON rows check whether each linked hospitalization is deleted.
+    scope = scope.includes(:hospitalization) if request.format.json?
     @pagination = Pagination.new(scope, page: params[:page])
     @surgeries = @pagination.records
     @holidays = Holiday.by_date(@surgeries.filter_map(&:surgery_date))
