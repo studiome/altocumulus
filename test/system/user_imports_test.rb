@@ -9,6 +9,10 @@ class UserImportsTest < ApplicationSystemTestCase
 
     assert_difference("User.count", 2) do
       click_on "Import"
+      # The form opts out of Turbo, so the submit replaces the whole document.
+      # Wait on the URL first: reading page text while the old document is torn
+      # down can raise a Selenium UnknownError, which Capybara does not retry.
+      assert_current_path admin_user_import_path
       assert_text "Import Result"
     end
 
