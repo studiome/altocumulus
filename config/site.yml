@@ -134,15 +134,16 @@ weekly_pdf:
   font_size: 8
   title: null
 
-# exports: named CSV exports (CSV出力), offered to admins and data managers
-# only, as a "CSV出力" menu on the operations calendar (surgery tab: exports
-# with subject surgery; examination tab: subject hospitalization, the
-# non-surgery admissions listed there, without chemotherapy and
-# chemoradiotherapy; chemotherapy tab: subject hospitalization, those two
-# purposes; admission tab: subject hospitalization, every admission by
-# admission date) and on the hospitalization list (all
-# admissions of its current filter). The file covers the screen's date range
-# and active filters (mine, team) and is named <name>_<start>_<end>.csv. It is
+# exports: named CSV exports, offered to every signed-in user (read-only
+# viewers included) on the "データダウンロード / Data download" page
+# (/exports). Each export is a form with a from / to date range (at most 366
+# days) and, with features.teams, a team filter. An export with subject
+# surgery covers the surgeries dated in the range; one with subject
+# hospitalization lets the user choose between all admissions (the
+# hospitalization list, by admission date), the examination tab's admissions
+# (without chemotherapy and chemoradiotherapy), the chemotherapy tab's (those
+# two purposes) and the admission tab's (every active admission by admission
+# date). The file is named <name>_<from>_<to>.csv. It is
 # UTF-8 with a byte order mark, CRLF line endings, one header row and every
 # value quoted; patient IDs are exact text, but Excel drops leading zeros when
 # the file is opened by double click (import the column as text to keep
@@ -152,7 +153,7 @@ weekly_pdf:
 #   <name>:            lowercase letters, digits and underscores
 #     subject:         surgery (a row per surgery) or hospitalization
 #     fields:          non-empty list of field keys, in column order, no repeats
-#     label:           optional button text (at most 40 characters); default is
+#     label:           optional title on that page (at most 40 characters); default is
 #                      the translated name (surgery_list = 手術一覧,
 #                      admission_list = 入院一覧)
 # Fields of subject surgery:

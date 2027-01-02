@@ -47,12 +47,12 @@ Turbo/Stimulus) — no Node build pipeline and no external database server.
 | Hospitalization records | `/hospitalizations` | Lifecycle from reservation (scheduled admission and surgery dates) through actual admission and discharge, admission purpose (surgery / examination / chemotherapy / chemoradiotherapy / other, the last requiring a reason), emergency admission, transfer status, reservation doctor, referral source, ADL / infections, chemotherapy protocol (chemotherapy / chemoradiotherapy only, chosen in a picker modal from the Chemotherapy Protocols master, where a new one can be registered in place), clinical comment (also editable from the surgery form), administrator confirmation, soft delete/restore, and rebooking (copy). The list's "New Hospitalization" button opens the reservation form |
 | Reservation form (入約) | `/reservations/new`, `/reservations/:hospitalization_id/edit` | One screen that creates or edits a hospitalization and, for the purpose surgery, its surgery together (see [Reservation form](#reservation-form)). The calendar's booking flow and the hospitalization list's "New Hospitalization" button go through it; the separate hospitalization and surgery forms remain for administration and detail edits |
 | Surgery slot schedule | `/surgery_schedule` | Weekly calendar showing the surgeries and used time per slot, warning about slot overruns, unassigned surgeries, and holidays. The same week can be printed as a landscape A4 PDF (`/surgery_schedule/pdf?start_date=YYYY-MM-DD`, any start date) in black and white, with operator/assistant, referral source, and a heading per day (date, closed-day name / note, slot count when overridden, slot usage in minutes, case count, special slot usage); emergency rows are shaded and rows outside the regular slot time lightly shaded (legend under the title) |
-| Data download (admin / data manager only) | `/exports` | CSV exports defined in the site config, with a date range (and team) per export (see [CSV export](#csv-export)) |
+| Data download | `/exports` | CSV exports defined in the site config, with a date range (and team) per export. Open to every signed-in user (see [CSV export](#csv-export)) |
 | Dashboard | `/dashboard` | Statistics filterable by year (patient counts, inpatients, monthly counts, average length of stay, procedure ranking) |
 | Cross-entity search | `/search` | Search patients, hospitalizations, and surgeries with a single keyword; results are split into 入院 / 手術 / 患者 tabs (`?tab=`, each with its match count; without one, the first tab with matches opens) and listed as tables of up to 20 rows with a link to the full list |
-| Audit log | `/audit_events` | Records and displays create/update/delete of patients, surgeries, hospitalizations, and case databases with the operator, IP address, and before/after values |
+| Audit log | `/audit_events` | Records and displays create/update/delete of patients, surgeries, hospitalizations, and case databases with the operator, IP address, and before/after values. Every row matching the current filters can be exported as CSV |
 | Master data | `/diagnoses` `/surgery_procedures` `/elective_slot_rules` `/holidays` `/departments` `/surgery_locations` `/surgical_devices` `/chemotherapy_protocols` `/teams` | Diagnosis names, procedures, per-weekday slot rules (fractional slot counts supported), holidays / per-day comments and slot overrides, departments, surgery locations and surgical devices (the latter two with weekly special slot lane counts), chemotherapy protocols, and teams with their terms and members (`/teams` only with `features.teams`) |
-| Case databases | `/case_databases` | Named patient registries with custom fields (text / number / select) defined by a data manager. Any signed-in user can add patients, enter values, and export the registry as CSV; only a data manager can create, edit, or delete a database, its fields, or a patient entry |
+| Case databases | `/case_databases` | Named patient registries with custom fields (text / number / select) defined by a data manager. Every user except a read-only `viewer` can add patients and enter values, and any signed-in user can export the registry as CSV; only a data manager can create, edit, or delete a database, its fields, or a patient entry |
 | Live updates | calendar (all four tabs), reservation form, `/patients/:id`, `/hospitalizations/:id`, `/surgeries/:id`, and the `/patients`, `/surgeries`, `/hospitalizations` and `/hospitalizations/deleted` lists | Open screens follow other users' changes without a reload: a calendar day is replaced when its data changes and the rows another user changed or added are highlighted, the reservation form's slot summary / admission count / side calendar reload, and the detail pages and the four lists refresh (see [Live updates](#live-updates)) |
 | Concurrent edit warning | the edit forms of reservations, hospitalizations, surgeries and patients | A save made on top of another user's newer change is refused with a warning naming who changed the record and when, offering "Load the latest" or "Save anyway"; while the form is open a notice appears as soon as another user updates the record (see [Concurrent edit warning](#concurrent-edit-warning)) |
 | Account settings | `/account` | Change your own name, login id, and password, and switch the display language |
@@ -74,7 +74,7 @@ hospitalization and, for the purpose "surgery", its surgery in a single transact
 previews of the patient, admission counts, slot usage and team members next to the form. Details are
 under [Reservation form](#reservation-form) in the design notes.
 
-**Authentication, user management, role separation (user / data manager / admin), access logging, and
+**Authentication, user management, role separation (viewer / user / data manager / admin), access logging, and
 idle timeout are implemented.** Every application screen requires a logged-in user; the
 exceptions are `/login`, the language switcher (`PATCH /locale`), and the `/up` health check.
 
@@ -402,8 +402,8 @@ In addition to the above there are `ElectiveSlotRule` (per-weekday slot count an
 per slot; the count may be fractional), `Holiday` (holidays and per-day comments, optionally a
 day-level slot override), `Announcement`, `AdminNote`, `AppSetting`, and `AccessLog`
 (login/logout/timeout/failed authentication/export).
-`UserRole` holds one row per role a user has (`user` / `data_manager` / `admin`), so a user can hold
-several at once. `Department`, `SurgeryLocation`, `SurgicalDevice`, `ChemotherapyProtocol` and `Team` are admin-editable
+`UserRole` holds one row per role a user has (`viewer` / `user` / `data_manager` / `admin`), so a user can hold
+several at once (except `viewer`, which cannot be combined with another role). `Department`, `SurgeryLocation`, `SurgicalDevice`, `ChemotherapyProtocol` and `Team` are admin-editable
 master tables sharing the `MasterRecord` concern (unique name, `position` ordering, `active` flag).
 `CaseDatabase` / `CaseDatabaseField` / `CaseDatabaseEntry` back the case databases;
 an entry stores its values as a JSON hash keyed by field id.
@@ -526,8 +526,12 @@ Older data entered as `off_slot` is converted by `bin/rails surgeries:move_speci
 
 ### Authentication, authorization, and sessions
 
-Login uses `has_secure_password` (bcrypt), with three roles held through the `user_roles` join table:
-`user`, `data_manager` and `admin`. A user may hold several (e.g. `admin` and `data_manager`).
+Login uses `has_secure_password` (bcrypt), with four roles held through the `user_roles` join table:
+`viewer`, `user`, `data_manager` and `admin`. A user may hold several (e.g. `admin` and `data_manager`),
+except that `viewer` (read only) cannot be combined with another role. A viewer can look at the same screens
+as an ordinary user and download CSVs, but never writes: `ApplicationController#forbid_viewer_writes` refuses
+every request other than GET / HEAD and every `new` / `edit` screen (signing in and out, switching the display
+language and the user's own account page are exempt), and the views hide the write buttons (`can_write?`).
 `ApplicationController` enforces `require_login` before every action (only pre-login screens such
 as `/login` opt out via `skip_before_action`), and `require_admin` gates the admin-only screens
 (user management, bulk registration, announcement management, admin notes, application settings,
@@ -704,8 +708,8 @@ needs both blocks and must pass the text-contrast check in `test/models/app_them
 
 ### CSV export
 
-Admins and data managers (nobody else; enforced in `ExportsController`, the nav entry hidden otherwise) get a
-"データダウンロード / Data download" tab (`/exports`) listing every configured export (the entry is hidden
+Every signed-in user (the read-only `viewer` role included) can open "データダウンロード / Data download"
+(`/exports`) in the navigation, which lists every configured export for download (the entry is hidden
 while `exports` is empty). Each card has a from / to date range (default: the current month, at most 366 days)
 and, with `features.teams`, a team filter (including "Undecided"); hospitalization exports choose between
 all admissions (the hospitalization list, by admission date), examinations & procedures (the Examinations & procedures tab, by
@@ -714,10 +718,19 @@ scheduled procedure date, without chemotherapy and chemoradiotherapy), chemother
 The calendar and hospitalization list have no export button. The file is named
 `<export>_<start>_<end>.csv`, and is UTF-8 with BOM, CRLF, one header row and every value quoted
 (`CsvExport`). Patient IDs are exact text, but Excel drops leading zeros when the file is double-clicked
-open; import the column as text to keep them. Text starting with `= + - @` gets a leading `'` so a
-spreadsheet cannot run it as a formula. Every download is an `AccessLog` row (`event: export`, with the
-export, range and filters in `last_url`). Rows are preloaded, so the query count does not grow with the
+open; import the column as text to keep them. Rows are preloaded, so the query count does not grow with the
 row count.
+
+Two other screens export CSV as well, also for every signed-in user: a case database
+(`/case_databases/:id.csv`, all of its entries) and the audit log (`/audit_events.csv`, every row matching the
+current filters, not just the current page). They are not part of the `exports` site config and their columns
+are fixed (a case database: patient ID, name and that database's custom fields).
+
+The following holds for all three kinds of CSV:
+
+- Text starting with `= + - @`, a tab or a CR (headers included) gets a leading `'` so a spreadsheet cannot run
+  it as a formula (`CsvFormulaGuard`).
+- Every download is an `AccessLog` row (`event: export`, with the export, range and filters in `last_url`).
 
 ### Teams (担当チーム)
 
